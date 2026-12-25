@@ -4,7 +4,7 @@
 /* =====================================================================
    CONFIGURAÇÃO — para trocar nomes, ordem ou imagens, edite aqui
    ===================================================================== */
-const ROUNDS = [
+const PEOPLE = [
   { name: 'Renata',      img: 'img/r1.jpg', mech: 'lanterna',   color: '#8fd6ff', tag: 'Elegância, viagens, forró e muito amor' },
   { name: 'Catia',       img: 'img/r2.jpg', mech: 'azulejos',   color: '#ff4b5c', tag: 'Flores, forró, cozinha e fé' },
   { name: 'Luiz Carlos', img: 'img/r3.jpg', mech: 'pixel',      color: '#4d8bff', tag: 'O pai da casa: futebol, ferramentas e abraço' },
@@ -15,18 +15,22 @@ const ROUNDS = [
   { name: 'Fred',        img: 'img/r8.jpg', mech: 'flash',      color: '#4be36b', tag: 'Goleiro, festa, pizza e videogame' },
 ];
 const DEFAULT_PLAYERS = ['Catia', 'Fred', 'Gabriel', 'Jessica', 'Juliana', 'Luiz Carlos', 'Renata', 'Suzete'];
-const VALUES = [100, 80, 60, 40, 20];      // pontos por dica
-const GRAY   = [true, true, true, false, false]; // dicas em preto e branco (a cor entrega!)
+// Rodadas: cada item é uma lista de pessoas (índices de PEOPLE). Com 3, vira a FINAL TRIPLA.
+const GAME = [[0], [1], [2], [3], [4], [5, 6, 7]];
+const VALUES = [100, 80, 60, 40, 20, 10];  // pontos por dica (a última é a imagem inteira)
+const FULL   = VALUES.length - 1;
+const GRAY   = [true, true, true, false, false, false]; // dicas em preto e branco (a cor entrega!)
+const LETTERS = 'ABC';
 
 const MECH_INFO = {
   lanterna:   { icon: '🔦', title: 'Lanterna',        desc: 'Está tudo escuro! Uma lanterna passeia pela imagem. A cada dica, a luz aumenta.' },
   azulejos:   { icon: '🧱', title: 'Azulejos',        desc: 'A imagem está atrás de um paredão. A cada dica, mais azulejos caem.' },
-  pixel:      { icon: '👾', title: 'Pixelado',        desc: 'A imagem virou um videogame antigo. A cada dica, fica mais nítida.' },
-  zoom:       { icon: '🔬', title: 'Zoom Maluco',     desc: 'Você está com o nariz colado na imagem. A cada dica, a câmera se afasta.' },
+  pixel:      { icon: '👾', title: 'Pixelado',        desc: 'A imagem virou um videogame antigo, mas alguns quadros escapam nítidos. A cada dica, mais quadros limpos.' },
+  zoom:       { icon: '🔬', title: 'Zoom Maluco',     desc: 'Você está com o nariz colado na imagem, passeando por ela. A cada dica, a câmera se afasta.' },
   embaralha:  { icon: '🌀', title: 'Liquidificador',  desc: 'A imagem foi toda embaralhada. A cada dica, mais peças voltam para o lugar.' },
   raspadinha: { icon: '🪙', title: 'Raspadinha',      desc: 'Uma moeda vai raspando a cartela. O apresentador também pode raspar com o mouse!' },
   persiana:   { icon: '🪟', title: 'Persiana',        desc: 'Espie pelas frestas! A cada dica, mais lâminas da persiana se abrem.' },
-  flash:      { icon: '👁', title: 'Piscou, Perdeu!', desc: 'A imagem INTEIRA aparece… por uma fração de segundo. Não pisque!' },
+  flash:      { icon: '👁', title: 'Piscou, Perdeu!', desc: 'A imagem INTEIRA aparece… só por um instante. Não pisque!' },
 };
 
 /* ===================================================================== */
@@ -116,20 +120,32 @@ const MECHS = {
     };
   },
 
-  pixel(img) {
-    const Wd = [14, 24, 40, 66, 120];
+  pixel(img, r) {
+    const C = 6, Rw = 4, n = C * Rw, tw = W / C, th = H / Rw;
+    const BASE = [34, 46, 60, 80, 110], COUNT = [2, 5, 9, 14, 19];
+    const order = shuffle([...Array(n).keys()], r);
+    const open = new Map();
     const small = mkCanvas(160, 90), sc = small.getContext('2d');
-    let cur = Wd[0], target = Wd[0];
+    let cur = BASE[0], target = BASE[0];
     return {
-      setStage(s) { target = Wd[s]; },
+      setStage(s, t) { target = BASE[s]; order.slice(0, COUNT[s]).forEach((i, k) => { if (!open.has(i)) open.set(i, t + k * .2); }); },
       draw(c, t) {
         cur = lerp(cur, target, .04);
-        const w = Math.max(4, Math.round(cur + Math.sin(t * 2) * .6)), h = Math.max(3, Math.round(w * 9 / 16));
+        const w = Math.max(4, Math.round(cur)), h = Math.max(3, Math.round(w * 9 / 16));
         sc.imageSmoothingEnabled = true;
         sc.clearRect(0, 0, 160, 90); sc.drawImage(img, 0, 0, w, h);
         c.imageSmoothingEnabled = false;
         c.drawImage(small, 0, 0, w, h, 0, 0, W, H);
         c.imageSmoothingEnabled = true;
+        for (const [i, t0] of open) {
+          const e = t - t0; if (e <= 0) continue;
+          const p = clamp(e / .6, 0, 1), x = (i % C) * tw, y = Math.floor(i / C) * th;
+          c.globalAlpha = p;
+          c.drawImage(img, x / W * img.width, y / H * img.height, tw / W * img.width, th / H * img.height, x, y, tw, th);
+          c.globalAlpha = clamp(1.6 - e / 1.5, .25, 1);
+          c.strokeStyle = '#ffd23f'; c.lineWidth = 4; c.strokeRect(x + 2, y + 2, tw - 4, th - 4);
+          c.globalAlpha = 1;
+        }
       }
     };
   },
@@ -142,8 +158,7 @@ const MECHS = {
       setStage(k) { stage = k; },
       draw(c, t) {
         s = lerp(s, S[stage], .03); x = lerp(x, P[stage][0] * W, .03); y = lerp(y, P[stage][1] * H, .03);
-        const amp = 60 / s + 12;
-        let cx = x + Math.sin(t * .5) * amp, cy = y + Math.cos(t * .37) * amp * .6;
+        let cx = x + Math.sin(t * .13) * 320, cy = y + Math.sin(t * .09 + 1) * 180;
         cx = clamp(cx, W / (2 * s), W - W / (2 * s)); cy = clamp(cy, H / (2 * s), H - H / (2 * s));
         c.save();
         c.translate(W / 2, H / 2); c.scale(s, s); c.translate(-cx, -cy);
@@ -271,7 +286,7 @@ const MECHS = {
   },
 
   flash(img) {
-    const DUR = [.07, .14, .26, .45, .9];
+    const DUR = [.3, .45, .65, .95, 1.5];
     const small = mkCanvas(64, 36), sc = small.getContext('2d');
     let stage = 0, t0 = Infinity, frame = 0, beeped = -1;
     const STEP = .65;
@@ -367,14 +382,16 @@ const confetti = (() => {
 /* =====================================================================
    ESTADO DO JOGO
    ===================================================================== */
-const SAVE_KEY = 'quem-e-quem-v1';
+const SAVE_KEY = 'quem-e-quem-v2';
 const AV_COLORS = ['#ffd23f', '#ff8ec4', '#8fd6ff', '#4be36b', '#b06bff', '#ffb347', '#ff6a5c', '#7df0e0', '#c6f55b', '#f5a3ff'];
 const images = [];
 let players = [];           // {name, score}
 let roundIdx = 0, stage = 0, phase = 'setup'; // setup | intro | play | drum | revealed | final
-let mech = null, guesses = {}, revealT = 0, queue = [], lastGain = {};
+let items = [], mechs = [], shown = [], cur = 0, revealK = -1;
+let guesses = {}, revealT = 0, queue = [], lastGain = {};
+const trio = () => items.length > 1;
 
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ players, roundIdx })); } catch (e) {} }
+function save(idx) { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ players, roundIdx: idx })); } catch (e) {} }
 function loadSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
 
@@ -401,111 +418,166 @@ $('resumeBtn').onclick = () => { const s = loadSave(); if (!s) return; players =
 function startGame() {
   sfx.unlock();
   $('setup').classList.add('hidden'); $('final').classList.add('hidden'); $('game').classList.remove('hidden');
-  if (roundIdx >= ROUNDS.length) return showFinal();
+  if (roundIdx >= GAME.length) return showFinal();
   startRound();
 }
 
 /* ---------- rodada ---------- */
 function startRound() {
-  const R = ROUNDS[roundIdx], info = MECH_INFO[R.mech];
-  stage = 0; guesses = {}; lastGain = {}; phase = 'intro';
-  mech = MECHS[R.mech](images[roundIdx], rng(1234 + roundIdx * 77));
+  items = GAME[roundIdx];
+  mechs = items.map(pi => MECHS[PEOPLE[pi].mech](images[pi], rng(1234 + pi * 77)));
+  shown = items.map(() => -1);
+  cur = 0; revealK = -1; stage = 0; guesses = {}; lastGain = {}; phase = 'intro';
   document.documentElement.style.setProperty('--theme', '#ffd23f');
   $('stageWrap').classList.remove('lit', 'shake');
   $('banner').classList.add('hidden'); $('drum').classList.add('hidden');
-  $('roundLabel').textContent = `Rodada ${roundIdx + 1}/${ROUNDS.length}`;
-  $('mechLabel').textContent = `${info.icon} ${info.title}`;
-  $('introRound').textContent = `Rodada ${roundIdx + 1} de ${ROUNDS.length}`;
-  $('introIcon').textContent = info.icon; $('introTitle').textContent = info.title; $('introDesc').textContent = info.desc;
+  $('roundLabel').textContent = `Rodada ${roundIdx + 1}/${GAME.length}`;
+  $('introRound').textContent = `Rodada ${roundIdx + 1} de ${GAME.length}`;
+  if (trio()) {
+    $('introIcon').textContent = items.map(pi => MECH_INFO[PEOPLE[pi].mech].icon).join(' ');
+    $('introTitle').textContent = 'Final Tripla';
+    $('introDesc').textContent = 'Três imagens de uma vez: A, B e C. Cada dica passa pelas três. O palpite é a sequência inteira, e cada posição certa vale os pontos da dica!';
+  } else {
+    const info = MECH_INFO[PEOPLE[items[0]].mech];
+    $('introIcon').textContent = info.icon; $('introTitle').textContent = info.title; $('introDesc').textContent = info.desc;
+  }
   $('intro').classList.remove('hidden');
   cv.classList.add('gray');
   updateUI(); renderPlayers();
 }
+// mostra a imagem i (na tripla) e aplica as dicas que ela ainda não recebeu
+function show(i) {
+  cur = i;
+  const t = now(), goal = Math.min(stage, FULL - 1);
+  while (shown[i] < goal) mechs[i].setStage(++shown[i], t);
+  updateUI();
+}
 function beginPlay() {
   if (phase !== 'intro') return;
   phase = 'play'; $('intro').classList.add('hidden');
-  mech.setStage(0, now()); sfx.hint(); updateUI();
+  show(0); sfx.hint(); renderPlayers();
   toast('Dica 1 — vale 100 pontos!');
 }
 $('introGo').onclick = beginPlay;
 
 function nextHint() {
-  if (phase !== 'play' || stage >= VALUES.length - 1) return;
-  stage++; mech.setStage(stage, now()); sfx.hint();
+  if (phase !== 'play' || stage >= FULL) return;
+  stage++; show(trio() ? 0 : cur); sfx.hint();
   const colorIn = GRAY[stage - 1] && !GRAY[stage];
   cv.classList.toggle('gray', GRAY[stage]);
-  toast(colorIn ? '🎨 Cores liberadas!' : stage === VALUES.length - 1 ? `Última dica — vale ${VALUES[stage]}!` : `Dica ${stage + 1} — agora vale ${VALUES[stage]}`);
+  toast(stage === FULL ? `Imagem completa — vale só ${VALUES[stage]}!` : colorIn ? `🎨 Cores liberadas! Vale ${VALUES[stage]}` : `Dica ${stage + 1} — agora vale ${VALUES[stage]}`);
   const w = $('worth'); w.classList.remove('pop'); void w.offsetWidth; w.classList.add('pop');
-  updateUI(); renderPlayers();
+  renderPlayers();
 }
+function switchView(i) {
+  if (phase !== 'play' || !trio() || i < 0 || i >= items.length) return;
+  show(i); sfx.beep(600 + i * 120);
+}
+const pendingPlayers = () => players.map((_, i) => i).filter(i => !guesses[i]);
+
 function reveal() {
   if (phase !== 'play') return;
+  const pend = pendingPlayers();
+  if (pend.length) {                       // todo mundo precisa palpitar antes
+    toast('Falta palpite de: ' + pend.map(i => players[i].name).join(', '));
+    openModal(pend); return;
+  }
+  startDrum(0, 2.4);
+}
+function startDrum(k, dur) {
   closeModal();
-  phase = 'drum'; revealT = now() + 2.4;
-  $('stageWrap').classList.add('shake'); $('drum').classList.remove('hidden');
-  sfx.drum(2.4); updateUI();
+  cur = k; phase = 'drum'; revealT = now() + dur;
+  $('banner').classList.add('hidden');
+  $('stageWrap').classList.remove('lit'); $('stageWrap').classList.add('shake'); $('drum').classList.remove('hidden');
+  cv.classList.toggle('gray', GRAY[stage]);
+  sfx.drum(dur); updateUI(); renderPlayers();
 }
 function finishReveal() {
-  const R = ROUNDS[roundIdx];
+  revealK = cur;
+  const P = PEOPLE[items[revealK]];
   phase = 'revealed';
   $('stageWrap').classList.remove('shake'); $('stageWrap').classList.add('lit'); $('drum').classList.add('hidden');
   cv.classList.remove('gray');
-  document.documentElement.style.setProperty('--theme', R.color);
-  $('bannerName').textContent = R.name; $('bannerTag').textContent = R.tag;
-  $('banner').classList.remove('hidden');
+  document.documentElement.style.setProperty('--theme', P.color);
+  $('bannerPre').textContent = trio() ? `Imagem ${LETTERS[revealK]} é…` : 'É…';
+  $('bannerName').textContent = P.name; $('bannerTag').textContent = P.tag;
+  const b = $('banner'); b.classList.add('hidden'); void b.offsetWidth; b.classList.remove('hidden');
   let any = false;
   players.forEach((p, i) => {
     const g = guesses[i];
-    if (g && g.name === R.name) { p.score += g.value; lastGain[i] = g.value; any = true; } else lastGain[i] = 0;
+    if (g && g.perm[revealK] === P.name) { p.score += g.value; lastGain[i] = g.value; any = true; } else lastGain[i] = 0;
   });
   sfx.fanfare(); if (!any) setTimeout(sfx.sad, 900);
-  confetti([R.color, '#ffffff', '#ffd23f', R.color]);
-  roundIdx++; save(); roundIdx--;
+  confetti([P.color, '#ffffff', '#ffd23f', P.color]);
+  if (revealK === items.length - 1) save(roundIdx + 1);
   updateUI(); renderPlayers();
 }
-function nextRound() {
+function nextStep() {
   if (phase !== 'revealed') return;
+  if (revealK < items.length - 1) return startDrum(revealK + 1, 1.8);
   roundIdx++;
-  if (roundIdx >= ROUNDS.length) showFinal(); else startRound();
+  if (roundIdx >= GAME.length) showFinal(); else startRound();
 }
 
 /* ---------- interface ---------- */
 let toastTimer;
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
 }
 function updateUI() {
-  const playing = phase === 'play';
+  const playing = phase === 'play', over = phase === 'revealed' || phase === 'drum';
+  const info = items.length ? MECH_INFO[PEOPLE[items[cur]].mech] : null;
+  if (info) $('mechLabel').textContent = trio() ? `Final Tripla · Imagem ${LETTERS[cur]} · ${info.icon} ${info.title}` : `${info.icon} ${info.title}`;
   $('worth').textContent = VALUES[stage];
   $('dots').innerHTML = VALUES.map((_, i) => `<i class="${i <= stage && phase !== 'intro' ? 'on' : ''}"></i>`).join('');
-  $('hintBtn').disabled = !playing || stage >= VALUES.length - 1;
-  $('hintBtn').classList.toggle('hidden', phase === 'revealed');
-  $('guessBtn').disabled = !playing; $('guessBtn').classList.toggle('hidden', phase === 'revealed');
-  $('revealBtn').disabled = !playing; $('revealBtn').classList.toggle('hidden', phase === 'revealed');
-  $('flashBtn').classList.toggle('hidden', !(playing && mech && mech.flash));
+  $('hintBtn').disabled = !playing || stage >= FULL;
+  $('hintBtn').innerHTML = (stage === FULL - 1 ? '🖼 Imagem completa' : '💡 Próxima dica') + ' <kbd>Espaço</kbd>';
+  $('hintBtn').classList.toggle('hidden', over);
+  $('guessBtn').disabled = !playing; $('guessBtn').classList.toggle('hidden', over);
+  $('revealBtn').disabled = !playing; $('revealBtn').classList.toggle('hidden', over);
+  $('flashBtn').classList.toggle('hidden', !(playing && stage < FULL && mechs[cur] && mechs[cur].flash));
   $('nextBtn').classList.toggle('hidden', phase !== 'revealed');
-  $('nextBtn').innerHTML = (roundIdx >= ROUNDS.length - 1 ? '🏁 Placar final' : 'Próxima rodada ➜') + ' <kbd>N</kbd>';
+  const lbl = revealK < items.length - 1 ? `🥁 Revelar imagem ${LETTERS[revealK + 1]}` : roundIdx >= GAME.length - 1 ? '🏁 Placar final' : 'Próxima rodada ➜';
+  $('nextBtn').innerHTML = lbl + ' <kbd>N</kbd>';
+  // abas A/B/C
+  const tabs = $('tabs'); tabs.classList.toggle('hidden', !(trio() && phase !== 'intro'));
+  [...tabs.children].forEach((b, i) => {
+    b.classList.toggle('on', i === (phase === 'revealed' ? revealK : cur));
+    b.classList.toggle('done', i <= revealK);
+    b.disabled = !playing;
+  });
 }
 function renderPlayers() {
   const ul = $('players'); ul.innerHTML = '';
-  const R = ROUNDS[roundIdx], done = phase === 'revealed';
+  const done = phase === 'revealed';
   const idx = players.map((_, i) => i);
   if (done) idx.sort((a, b) => players[b].score - players[a].score);
+  const nGuess = players.length - pendingPlayers().length;
+  $('guessCount').textContent = done ? '' : `${nGuess}/${players.length} palpites`;
+  $('guessCount').classList.toggle('all', nGuess === players.length);
   idx.forEach(i => {
     const p = players[i], g = guesses[i], li = document.createElement('li');
     const av = document.createElement('span'); av.className = 'av'; av.style.background = AV_COLORS[i % AV_COLORS.length]; av.textContent = p.name[0].toUpperCase();
     const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = p.name;
     const sc = document.createElement('span'); sc.className = 'sc'; sc.textContent = p.score;
     const gs = document.createElement('span'); gs.className = 'gs';
+    const bold = txt => { const b = document.createElement('b'); b.textContent = txt; return b; };
     if (done) {
-      const ok = g && g.name === R.name;
+      const said = g ? g.perm[revealK] : null, ok = said === PEOPLE[items[revealK]].name;
       li.className = ok ? 'right' : 'wrong';
-      gs.innerHTML = g ? '' : 'sem palpite';
-      if (g) { gs.append(ok ? `✅ acertou! +${lastGain[i]}` : '❌ disse '); if (!ok) { const b = document.createElement('b'); b.textContent = g.name; gs.append(b); } }
+      if (ok) gs.textContent = `✅ acertou! +${lastGain[i]}`;
+      else if (said) gs.append('❌ disse ', bold(said));
+      else gs.textContent = 'sem palpite';
+    } else if (phase === 'intro') {
+      gs.textContent = '';
     } else if (g) {
-      gs.append('palpite: '); const b = document.createElement('b'); b.textContent = g.name; gs.append(b, ` (${g.value})`);
-    } else gs.textContent = phase === 'play' ? 'ainda não palpitou' : '';
+      li.className = 'guessed';
+      gs.append('✔ ', bold(g.perm.join(' › ')), ` · ${g.value} pts`);
+    } else {
+      li.className = 'pending';
+      gs.textContent = '⏳ FALTA PALPITAR';
+    }
     li.append(av, nm, sc, gs);
     li.onclick = () => { if (phase === 'play') openModal([i]); };
     ul.append(li);
@@ -513,19 +585,26 @@ function renderPlayers() {
 }
 
 /* ---------- palpites ---------- */
-const NAMES = ROUNDS.map(r => r.name).sort((a, b) => a.localeCompare(b));
-function openModal(q) { queue = q; if (!queue.length) return closeModal(); showModal(); }
+const ALL_NAMES = PEOPLE.map(p => p.name).sort((a, b) => a.localeCompare(b));
+function perms(a) { return a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p])); }
+function openModal(q) { queue = q.slice(); if (!queue.length) return closeModal(); showModal(); }
 function showModal() {
-  const i = queue[0], g = guesses[i];
+  const i = queue[0], g = guesses[i], key = g ? g.perm.join('|') : '';
   $('modalWho').textContent = players[i].name; $('modalWorth').textContent = VALUES[stage];
-  const box = $('modalChoices'); box.innerHTML = '';
-  const gone = ROUNDS.slice(0, roundIdx).map(r => r.name);
-  NAMES.forEach(n => {
-    const b = document.createElement('button'); b.textContent = n;
-    if (g && g.name === n) b.classList.add('sel');
-    if (gone.includes(n)) b.classList.add('done');
+  $('modalWorthNote').textContent = trio() ? ' por posição certa' : '';
+  const box = $('modalChoices'); box.innerHTML = ''; box.classList.toggle('trio', trio());
+  const gone = GAME.slice(0, roundIdx).flat().map(pi => PEOPLE[pi].name);
+  const options = trio()
+    ? perms(items.map(pi => PEOPLE[pi].name).sort((a, b) => a.localeCompare(b)))
+    : ALL_NAMES.map(n => [n]);
+  options.forEach(perm => {
+    const b = document.createElement('button');
+    if (trio()) perm.forEach((n, k) => { const s = document.createElement('span'); const l = document.createElement('i'); l.textContent = LETTERS[k]; s.append(l, n); b.append(s); });
+    else b.textContent = perm[0];
+    if (perm.join('|') === key) b.classList.add('sel');
+    if (!trio() && gone.includes(perm[0])) b.classList.add('done');
     b.onclick = () => {
-      if (!g || g.name !== n) guesses[i] = { name: n, value: VALUES[stage] };
+      if (perm.join('|') !== key) guesses[i] = { perm, value: VALUES[stage] };
       sfx.pick(); renderPlayers(); advanceModal();
     };
     box.append(b);
@@ -540,8 +619,8 @@ $('modalClose').onclick = closeModal;
 $('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
 function guessRound() {
   if (phase !== 'play') return;
-  const pending = players.map((_, i) => i).filter(i => !guesses[i]);
-  openModal(pending.length ? pending : players.map((_, i) => i));
+  const pend = pendingPlayers();
+  openModal(pend.length ? pend : players.map((_, i) => i));
 }
 
 /* ---------- final ---------- */
@@ -561,7 +640,7 @@ function showFinal() {
   const ol = $('ranking'); ol.innerHTML = '';
   rank.forEach((p, i) => { const li = document.createElement('li'); const s = document.createElement('span'); s.textContent = `${i + 1}º  ${p.name}`; const b = document.createElement('b'); b.textContent = p.score; li.append(s, b); ol.append(li); });
   const gal = $('gallery'); gal.innerHTML = '';
-  ROUNDS.forEach(r => { const f = document.createElement('figure'), im = document.createElement('img'), c = document.createElement('figcaption'); im.src = r.img; im.alt = r.name; c.textContent = r.name; c.style.color = r.color; f.append(im, c); gal.append(f); });
+  PEOPLE.forEach(r => { const f = document.createElement('figure'), im = document.createElement('img'), c = document.createElement('figcaption'); im.src = r.img; im.alt = r.name; c.textContent = r.name; c.style.color = r.color; f.append(im, c); gal.append(f); });
   sfx.fanfare(); setTimeout(() => confetti(AV_COLORS, 400), 1200);
 }
 $('againBtn').onclick = () => {
@@ -572,11 +651,12 @@ $('againBtn').onclick = () => {
 /* ---------- controles ---------- */
 $('hintBtn').onclick = nextHint;
 $('revealBtn').onclick = reveal;
-$('nextBtn').onclick = nextRound;
+$('nextBtn').onclick = nextStep;
 $('guessBtn').onclick = guessRound;
-$('flashBtn').onclick = () => { if (phase === 'play' && mech.flash) mech.flash(now()); };
+$('flashBtn').onclick = () => { if (phase === 'play' && stage < FULL && mechs[cur].flash) mechs[cur].flash(now()); };
 $('muteBtn').onclick = () => { $('muteBtn').textContent = sfx.toggle() ? '🔇' : '🔊'; };
 $('fsBtn').onclick = toggleFs;
+[...$('tabs').children].forEach((b, i) => { b.onclick = () => switchView(i); });
 function toggleFs() {
   const d = document, el = d.documentElement;
   if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
@@ -589,32 +669,39 @@ addEventListener('keydown', e => {
   if (phase === 'setup' || phase === 'final') return;
   if (k === ' ' || k === 'enter') { e.preventDefault(); if (phase === 'intro') beginPlay(); else if (k === ' ') nextHint(); }
   else if (k === 'r') reveal();
-  else if (k === 'n') nextRound();
+  else if (k === 'n') nextStep();
   else if (k === 'p') guessRound();
   else if (k === 'b') $('flashBtn').click();
   else if (k === 'f') toggleFs();
   else if (k === 'm') $('muteBtn').click();
+  else if (k === '1' || k === '2' || k === '3') switchView(+k - 1);
+  else if (k === 'arrowright') switchView(cur + 1);
+  else if (k === 'arrowleft') switchView(cur - 1);
 });
 // raspar com o mouse / dedo
 function ptr(type) {
   return e => {
-    if (phase !== 'play' || !mech || !mech.pointer) return;
+    const m = mechs[cur];
+    if (phase !== 'play' || stage >= FULL || !m || !m.pointer) return;
     const r = cv.getBoundingClientRect();
-    mech.pointer(type, (e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H);
+    m.pointer(type, (e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H);
   };
 }
 cv.addEventListener('pointerdown', ptr('down')); cv.addEventListener('pointermove', ptr('move'));
 addEventListener('pointerup', ptr('up'));
 
 /* ---------- laço de desenho ---------- */
+function drawFull(pi, t) {
+  const z = 1.03 + Math.sin(t * .4) * .02;
+  ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.drawImage(images[pi], -W / 2, -H / 2, W, H); ctx.restore();
+}
 function frame() {
   const t = now();
-  if (mech && phase !== 'setup' && phase !== 'final') {
+  if (mechs.length && phase !== 'setup' && phase !== 'final' && phase !== 'intro') {
     if (phase === 'drum' && t >= revealT) finishReveal();
-    if (phase === 'revealed') {
-      const z = 1.03 + Math.sin(t * .4) * .02;
-      ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.drawImage(images[roundIdx], -W / 2, -H / 2, W, H); ctx.restore();
-    } else if (phase !== 'intro') mech.draw(ctx, t);
+    if (phase === 'revealed') drawFull(items[revealK], t);
+    else if (stage >= FULL) ctx.drawImage(images[items[cur]], 0, 0, W, H);
+    else { if (shown[cur] < 0) show(cur); mechs[cur].draw(ctx, t); }
   }
   requestAnimationFrame(frame);
 }
@@ -623,13 +710,13 @@ function frame() {
 renderPlayerEdit(DEFAULT_PLAYERS);
 $('startBtn').disabled = true;
 let loaded = 0;
-ROUNDS.forEach((r, i) => {
+PEOPLE.forEach((r, i) => {
   const im = new Image();
   im.onload = () => {
-    if (++loaded === ROUNDS.length) {
+    if (++loaded === PEOPLE.length) {
       $('startBtn').disabled = false; $('loadMsg').textContent = 'Dica: aperte F para tela cheia.';
       const s = loadSave();
-      if (s && s.players && s.roundIdx > 0 && s.roundIdx < ROUNDS.length) {
+      if (s && s.players && s.roundIdx > 0 && s.roundIdx < GAME.length) {
         $('resumeBtn').classList.remove('hidden'); $('resumeBtn').textContent = `Continuar jogo salvo (rodada ${s.roundIdx + 1})`;
       }
     }

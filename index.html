@@ -17,6 +17,7 @@
     <p class="kicker">Jogo da família</p>
     <h1 class="logo">QUEM É <span>QUEM?</span></h1>
     <p class="lead">8 imagens misteriosas. Cada uma representa alguém da família.<br>
+      As 3 últimas vêm juntas na <b>Final Tripla</b>: o palpite é a sequência!<br>
       A imagem vai aparecendo aos poucos. Quem acertar <b>mais cedo</b> ganha <b>mais pontos</b>.</p>
 
     <div class="rules">
@@ -25,6 +26,7 @@
       <div><b>60</b><span>3ª dica</span></div>
       <div><b>40</b><span>4ª dica</span></div>
       <div><b>20</b><span>5ª dica</span></div>
+      <div><b>10</b><span>imagem inteira</span></div>
     </div>
 
     <h2>Quem vai jogar?</h2>
@@ -58,10 +60,11 @@
     <div class="stage-cell">
       <div id="stageWrap" class="stage-wrap">
         <canvas id="cv" width="1600" height="900"></canvas>
+        <div id="tabs" class="tabs hidden"><button>A</button><button>B</button><button>C</button></div>
         <div id="toast" class="toast"></div>
         <div id="drum" class="drum hidden">🥁</div>
         <div id="banner" class="banner hidden">
-          <p class="banner-pre">É…</p>
+          <p id="bannerPre" class="banner-pre">É…</p>
           <h2 id="bannerName"></h2>
           <p id="bannerTag" class="banner-tag"></p>
         </div>
@@ -76,7 +79,7 @@
     </div>
 
     <aside class="side">
-      <h3>Placar <small>clique no nome para palpitar</small></h3>
+      <h3>Placar <span id="guessCount" class="guess-count"></span><small>clique no nome para palpitar</small></h3>
       <ul id="players" class="players"></ul>
     </aside>
   </main>
@@ -84,7 +87,7 @@
   <footer class="controls">
     <button id="hintBtn" class="btn">💡 Próxima dica <kbd>Espaço</kbd></button>
     <button id="flashBtn" class="btn hidden">👁 Piscar de novo <kbd>B</kbd></button>
-    <button id="guessBtn" class="btn">🗣 Rodada de palpites <kbd>P</kbd></button>
+    <button id="guessBtn" class="btn">🗣 Palpites <kbd>P</kbd></button>
     <button id="revealBtn" class="btn primary">🏆 RESULTADO <kbd>R</kbd></button>
     <button id="nextBtn" class="btn primary hidden">Próxima rodada ➜ <kbd>N</kbd></button>
   </footer>
@@ -107,7 +110,7 @@
   <div class="modal-box">
     <p class="modal-pre">Palpite de</p>
     <h2 id="modalWho"></h2>
-    <p class="modal-worth">valendo <b id="modalWorth">100</b> pontos</p>
+    <p class="modal-worth">valendo <b id="modalWorth">100</b> pontos<span id="modalWorthNote"></span></p>
     <div id="modalChoices" class="choices"></div>
     <div class="modal-actions">
       <button id="modalSkip" class="btn ghost small">Pular</button>
