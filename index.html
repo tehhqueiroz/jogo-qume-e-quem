@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quem é Quem? — Jogo da Família</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- TELA INICIAL -->
+<section id="setup" class="screen">
+  <div class="setup-box">
+    <p class="kicker">Jogo da família</p>
+    <h1 class="logo">QUEM É <span>QUEM?</span></h1>
+    <p class="lead">8 imagens misteriosas. Cada uma representa alguém da família.<br>
+      A imagem vai aparecendo aos poucos. Quem acertar <b>mais cedo</b> ganha <b>mais pontos</b>.</p>
+
+    <div class="rules">
+      <div><b>100</b><span>1ª dica</span></div>
+      <div><b>80</b><span>2ª dica</span></div>
+      <div><b>60</b><span>3ª dica</span></div>
+      <div><b>40</b><span>4ª dica</span></div>
+      <div><b>20</b><span>5ª dica</span></div>
+    </div>
+
+    <h2>Quem vai jogar?</h2>
+    <div id="playerEdit" class="player-edit"></div>
+    <button id="addPlayer" class="btn ghost small">+ adicionar jogador</button>
+
+    <div class="setup-actions">
+      <button id="startBtn" class="btn primary big">Começar o jogo</button>
+      <button id="resumeBtn" class="btn ghost hidden">Continuar jogo salvo</button>
+    </div>
+    <p id="loadMsg" class="hint">Carregando imagens…</p>
+  </div>
+</section>
+
+<!-- JOGO -->
+<section id="game" class="screen hidden">
+  <header class="top">
+    <div class="top-left">
+      <span id="roundLabel" class="round-label">Rodada 1/8</span>
+      <span id="mechLabel" class="mech-label"></span>
+    </div>
+    <div id="dots" class="dots"></div>
+    <div class="top-right">
+      <div class="worth"><span>vale</span><b id="worth">100</b><span>pts</span></div>
+      <button id="muteBtn" class="icon-btn" title="Som (M)">🔊</button>
+      <button id="fsBtn" class="icon-btn" title="Tela cheia (F)">⛶</button>
+    </div>
+  </header>
+
+  <main class="play">
+    <div class="stage-cell">
+      <div id="stageWrap" class="stage-wrap">
+        <canvas id="cv" width="1600" height="900"></canvas>
+        <div id="toast" class="toast"></div>
+        <div id="drum" class="drum hidden">🥁</div>
+        <div id="banner" class="banner hidden">
+          <p class="banner-pre">É…</p>
+          <h2 id="bannerName"></h2>
+          <p id="bannerTag" class="banner-tag"></p>
+        </div>
+        <div id="intro" class="intro">
+          <p id="introRound" class="intro-round"></p>
+          <div id="introIcon" class="intro-icon"></div>
+          <h2 id="introTitle"></h2>
+          <p id="introDesc"></p>
+          <button id="introGo" class="btn primary big">Valendo!</button>
+        </div>
+      </div>
+    </div>
+
+    <aside class="side">
+      <h3>Placar <small>clique no nome para palpitar</small></h3>
+      <ul id="players" class="players"></ul>
+    </aside>
+  </main>
+
+  <footer class="controls">
+    <button id="hintBtn" class="btn">💡 Próxima dica <kbd>Espaço</kbd></button>
+    <button id="flashBtn" class="btn hidden">👁 Piscar de novo <kbd>B</kbd></button>
+    <button id="guessBtn" class="btn">🗣 Rodada de palpites <kbd>P</kbd></button>
+    <button id="revealBtn" class="btn primary">🏆 RESULTADO <kbd>R</kbd></button>
+    <button id="nextBtn" class="btn primary hidden">Próxima rodada ➜ <kbd>N</kbd></button>
+  </footer>
+</section>
+
+<!-- FINAL -->
+<section id="final" class="screen hidden">
+  <div class="final-box">
+    <p class="kicker">Fim de jogo</p>
+    <h1 class="logo small">PLACAR <span>FINAL</span></h1>
+    <div id="podium" class="podium"></div>
+    <ol id="ranking" class="ranking"></ol>
+    <div id="gallery" class="gallery"></div>
+    <button id="againBtn" class="btn primary big">Jogar de novo</button>
+  </div>
+</section>
+
+<!-- MODAL DE PALPITE -->
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <p class="modal-pre">Palpite de</p>
+    <h2 id="modalWho"></h2>
+    <p class="modal-worth">valendo <b id="modalWorth">100</b> pontos</p>
+    <div id="modalChoices" class="choices"></div>
+    <div class="modal-actions">
+      <button id="modalSkip" class="btn ghost small">Pular</button>
+      <button id="modalClear" class="btn ghost small">Apagar palpite</button>
+      <button id="modalClose" class="btn ghost small">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="confetti"></canvas>
+<script src="game.js"></script>
+</body>
+</html>
